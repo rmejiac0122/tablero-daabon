@@ -340,6 +340,44 @@ function parseFechaTxt(txt){
   return{fecha:new Date(+y,+m-1,+d),fechaTxt:`${pad(d)}/${pad(m)}/${y}`};
 }
 
+// FIX departamentos duplicados: clave normalizada sin tildes, sin mayusculas, sin espacios extra
+const normDept=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+
+// Nombres escritos distinto que deben apuntar al mismo departamento.
+// No son variantes de escritura sino nombres diferentes, por eso van aparte.
+// Clave: VP + '|' + nombre en minusculas y sin tildes. Valor: nombre final.
+// Para agregar otro caso, copia la linea y cambia los dos textos.
+const DEPTS_ALIAS={
+  'VPF|facturacion':'Facturación y Cartera'
+};
+
+// Devuelve el nombre canonico de un departamento dentro de una VP.
+// Si ya existe uno equivalente, reusa esa escritura; si no, devuelve el que llega.
+function deptCanonico(dept,vp){
+  const k=normDept(dept);
+  if(!k)return dept;
+  const alias=DEPTS_ALIAS[vp+'|'+k];
+  if(alias)return alias;
+  const base=DATA_BASE.find(x=>x.vp===vp&&normDept(x.dept)===k);
+  if(base)return base.dept;
+  const ya=DATA.find(x=>x.vp===vp&&normDept(x.dept)===k);
+  return ya?ya.dept:dept;
+}
+
+// Unifica la escritura de los departamentos ya cargados. Solo afecta la vista,
+// no reescribe el Sheet.
+function canonizarDepts(){
+  const canon=new Map();
+  DATA_BASE.forEach(x=>{const k=x.vp+'|'+normDept(x.dept);if(!canon.has(k))canon.set(k,x.dept);});
+  DATA.forEach(x=>{const k=x.vp+'|'+normDept(x.dept);if(!canon.has(k))canon.set(k,x.dept);});
+  DATA.forEach(x=>{
+    const k=x.vp+'|'+normDept(x.dept);
+    const mismoArea=normDept(x.area)===normDept(x.dept);
+    const n=DEPTS_ALIAS[k]||canon.get(k);
+    if(n){x.dept=n;if(mismoArea)x.area=n;}
+  });
+}
+
 const TODAY=new Date();
 const MONTHS=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const AUTHORS=['Roberto Mejía — Consultor','Jaime García — CCO'];
@@ -577,7 +615,7 @@ async function initApp(){
       status:it.status,
       fteCapturado:isEjec&&it.fte?it.fte:0,
       copCapturado:isEjec&&it.cop?it.cop:0,
-      segs:[],planOverride:null,fechaOverride:null
+      segs:[],planOverride:null,fechaOverride:null,deptOverride:null
     };
   }
 
@@ -587,10 +625,21 @@ async function initApp(){
     if(res.error&&res.error.includes('denegado')){logout();return;}
     console.warn('Cargando en modo local:',res.error);
   }else{
+    // FIX: los customs se cargan primero, si no los overrides no los alcanzan
+    if(res.customs&&res.customs.length){
+      res.customs.forEach(init=>{
+        if(!DATA.find(x=>x.id===init.id)){
+          const {fecha,fechaTxt}=parseFechaTxt(init.fechaTxt);
+          DATA.push({...init,fecha,fechaTxt});
+          DATA_MAP.set(init.id,DATA[DATA.length-1]);
+          if(!store[init.id])store[init.id]={status:init.status||'Pendiente',fteCapturado:0,copCapturado:0,segs:[],planOverride:null,fechaOverride:null,deptOverride:null};
+        }
+      });
+    }
     // Aplicar records
     Object.keys(res.records).forEach(id=>{
       const rec=res.records[id];
-      if(!store[id])store[id]={status:'Pendiente',fteCapturado:0,copCapturado:0,segs:[],planOverride:null,fechaOverride:null};
+      if(!store[id])store[id]={status:'Pendiente',fteCapturado:0,copCapturado:0,segs:[],planOverride:null,fechaOverride:null,deptOverride:null};
       if(rec.status)store[id].status=rec.status;
       if(rec.fteCapturado!=null)store[id].fteCapturado=Number(rec.fteCapturado)||0;
       if(rec.copCapturado!=null)store[id].copCapturado=Number(rec.copCapturado)||0;
@@ -602,6 +651,12 @@ async function initApp(){
       const it=DATA_MAP.get(id)||DATA.find(x=>x.id===id); // BUG #9: O(1) lookup
       if(it){
         if(rec.planOverride){store[id].planOverride=rec.planOverride;it.plan=rec.planOverride;}
+        if(rec.deptOverride){
+          store[id].deptOverride=rec.deptOverride;
+          const areaIgual=normDept(it.area)===normDept(it.dept);
+          it.dept=rec.deptOverride;
+          if(areaIgual)it.area=rec.deptOverride;
+        }
       if(rec.fechaOverride){
           store[id].fechaOverride=rec.fechaOverride;
           const dateOnly=rec.fechaOverride.split('T')[0]; // strip time part
@@ -610,20 +665,10 @@ async function initApp(){
 }
       }
     });
-    // Cargar customs
-    if(res.customs&&res.customs.length){
-      res.customs.forEach(init=>{
-        if(!DATA.find(x=>x.id===init.id)){
-          const {fecha,fechaTxt}=parseFechaTxt(init.fechaTxt);
-          DATA.push({...init,fecha,fechaTxt});
-          DATA_MAP.set(init.id,DATA[DATA.length-1]); // T9: keep MAP in sync with customs from Sheets
-          if(!store[init.id])store[init.id]={status:init.status||'Pendiente',fteCapturado:0,copCapturado:0,segs:[],planOverride:null,fechaOverride:null};
-        }
-      });
-    }
   }
 
   document.querySelectorAll('.tab').forEach(t=>t.style.pointerEvents='');
+  canonizarDepts(); // FIX departamentos duplicados por mayusculas o tildes
   resetFilters();
   render();
 }
@@ -835,11 +880,17 @@ function openNuevaForm(vp){
   const c=document.getElementById('nueva-form-'+vp);
   if(!c)return;
   const topts=['Proceso','Tecnologia'].map(t=>`<option>${t}</option>`).join('');
+  // FIX departamentos duplicados: lista los que ya existen en esta VP
+  const deptsVP=[...new Set(DATA.filter(x=>x.vp===vp).map(x=>x.dept))].sort((a,b)=>a.localeCompare(b,'es'));
+  const dopts=deptsVP.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
   c.innerHTML=`<div class="edit-box" style="background:var(--skyBg);border-color:var(--sky)">
     <div style="font-family:var(--display);font-size:16px;color:var(--navy);margin-bottom:12px">Crear Nueva Iniciativa</div>
     <label>Plan de acción</label><textarea id="nf-plan" style="border-color:var(--line)" placeholder="Describe la acción a realizar..."></textarea>
     <div style="display:flex;gap:10px;margin-bottom:10px">
-      <div style="flex:1"><label>Departamento</label><input id="nf-dept" style="border-color:var(--line)" placeholder="Departamento"></div>
+      <div style="flex:1"><label>Departamento</label>
+        <select id="nf-dept-sel" style="border-color:var(--line)" onchange="toggleNuevoDept()">${dopts}<option value="__nuevo__">+ Crear nuevo departamento...</option></select>
+        <input id="nf-dept-nuevo" style="border-color:var(--line);display:none;margin-top:6px" placeholder="Nombre del nuevo departamento">
+      </div>
       <div style="flex:1"><label>Tipo</label><select id="nf-tipo" style="border-color:var(--line)">${topts}</select></div>
     </div>
     <div style="display:flex;gap:10px">
@@ -854,6 +905,16 @@ function openNuevaForm(vp){
   </div>`;
 }
 
+// FIX departamentos duplicados: muestra el campo de texto solo al crear uno nuevo
+function toggleNuevoDept(){
+  const sel=document.getElementById('nf-dept-sel');
+  const inp=document.getElementById('nf-dept-nuevo');
+  if(!sel||!inp)return;
+  const esNuevo=sel.value==='__nuevo__';
+  inp.style.display=esNuevo?'block':'none';
+  if(esNuevo)inp.focus();
+}
+
 async function guardarNueva(vp){
   const plan=document.getElementById('nf-plan').value.trim();
   if(!plan){
@@ -864,7 +925,22 @@ async function guardarNueva(vp){
   // BUG #6: bloquear botón mientras guarda para evitar duplicados
   const btnGuardar=document.querySelector(`#nueva-form-${vp} .btn.primary`);
   if(btnGuardar){btnGuardar.disabled=true;btnGuardar.textContent='Guardando...';}
-  const dept=document.getElementById('nf-dept').value.trim()||'General';
+  // FIX departamentos duplicados: toma el existente, o canoniza el nuevo
+  const selDept=document.getElementById('nf-dept-sel');
+  let dept;
+  if(selDept&&selDept.value==='__nuevo__'){
+    const escrito=document.getElementById('nf-dept-nuevo').value.trim();
+    if(!escrito){
+      document.getElementById('nf-dept-nuevo').style.border='2px solid var(--red)';
+      document.getElementById('nf-dept-nuevo').placeholder='Escribe el nombre del departamento';
+      if(btnGuardar){btnGuardar.disabled=false;btnGuardar.textContent='Guardar iniciativa';}
+      return;
+    }
+    dept=deptCanonico(escrito,vp);
+  }else{
+    dept=selDept?selDept.value:'General';
+  }
+  if(!dept)dept='General';
   const tipo=document.getElementById('nf-tipo').value;
   const fte=parseFloat(document.getElementById('nf-fte').value)||null;
   const cop=(parseFloat(document.getElementById('nf-cop').value)||0)*1e6;
@@ -875,7 +951,7 @@ async function guardarNueva(vp){
   const init={id,vp,dept,area:dept,tipo,plan,fechaTxt:fTxt,fte,cop,status:'Pendiente'};
   DATA.push({...init,fecha:fechaObj});
   DATA_MAP.set(id,DATA[DATA.length-1]);
-  store[id]={status:'Pendiente',fteCapturado:0,copCapturado:0,segs:[],planOverride:null,fechaOverride:null};
+  store[id]={status:'Pendiente',fteCapturado:0,copCapturado:0,segs:[],planOverride:null,fechaOverride:null,deptOverride:null};
   await apiCall('saveNew',{initiative:{...init,createdBy:sessionRole}});
   render();
 }
@@ -984,12 +1060,18 @@ function openModal(id,isEdit){
     :'<div class="seg-empty">Sin seguimientos registrados.</div>';
 
   const opts=STATUSES_SELECT.map(s=>`<option value="${s}"${s===rec.status?' selected':''}>${s}</option>`).join('');
+  // Departamentos existentes en esta VP, para el selector de edicion
+  const deptsVP=[...new Set(DATA.filter(x=>x.vp===i.vp).map(x=>x.dept))].sort((a,b)=>a.localeCompare(b,'es'));
+  const dopts=deptsVP.map(d=>`<option value="${esc(d)}"${d===i.dept?' selected':''}>${esc(d)}</option>`).join('');
 
   let body='';
   if(isEdit){
     body=`<div class="edit-box">
       <label>Plan de acción</label>
       <textarea id="edit-plan">${esc(i.plan)}</textarea>
+      <label>Departamento</label>
+      <select id="edit-dept-sel" onchange="toggleNuevoDeptEdit()">${dopts}<option value="__nuevo__">+ Crear nuevo departamento...</option></select>
+      <input id="edit-dept-nuevo" style="display:none" placeholder="Nombre del nuevo departamento">
       <div style="display:flex;gap:10px">
         <div style="flex:1"><label>Estado</label><select id="edit-st">${opts}</select></div>
         <div style="flex:1"><label>Fecha compromiso</label><input type="date" id="edit-fecha" value="${i.fecha?i.fecha.toISOString().split('T')[0]:''}"></div>
@@ -1040,6 +1122,16 @@ function openModal(id,isEdit){
 
 function closeModal(){document.getElementById('overlay').classList.remove('show');}
 
+// Muestra el campo de texto solo al crear un departamento nuevo desde la edicion
+function toggleNuevoDeptEdit(){
+  const sel=document.getElementById('edit-dept-sel');
+  const inp=document.getElementById('edit-dept-nuevo');
+  if(!sel||!inp)return;
+  const esNuevo=sel.value==='__nuevo__';
+  inp.style.display=esNuevo?'block':'none';
+  if(esNuevo)inp.focus();
+}
+
 async function saveEdits(id){
   const txt=document.getElementById('edit-plan').value.trim();
   const st=document.getElementById('edit-st').value;
@@ -1049,6 +1141,23 @@ async function saveEdits(id){
   if(!txt)return;
   const i=DATA_MAP.get(id)||DATA.find(x=>x.id===id); // BUG #9: O(1) lookup
   if(!i){console.warn('saveEdits: id not found',id);closeModal();return;} // F3: null guard
+
+  // Departamento elegido o creado
+  const selD=document.getElementById('edit-dept-sel');
+  let deptFinal=i.dept;
+  if(selD){
+    if(selD.value==='__nuevo__'){
+      const escrito=document.getElementById('edit-dept-nuevo').value.trim();
+      if(!escrito){
+        const m=document.getElementById('modal-inline-msg');
+        if(m){m.textContent='\u26a0\ufe0f Escribe el nombre del nuevo departamento.';m.style.display='block';m.scrollIntoView({behavior:'smooth',block:'center'});}
+        return;
+      }
+      deptFinal=deptCanonico(escrito,i.vp);
+    }else if(selD.value){
+      deptFinal=selD.value;
+    }
+  }
 
   // BUG #5: validación inline sin alert()
   if(st==='En curso'&&store[id].status!=='En curso'&&store[id].segs.length===0){
@@ -1061,6 +1170,11 @@ async function saveEdits(id){
     }
     return;
   }
+
+  const areaIgual=normDept(i.area)===normDept(i.dept);
+  i.dept=deptFinal;
+  if(areaIgual)i.area=deptFinal;
+  store[id].deptOverride=deptFinal;
 
   i.plan=txt;
   store[id].planOverride=txt;

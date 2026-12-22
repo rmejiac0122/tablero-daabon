@@ -241,6 +241,7 @@ tr.archived-row .plan-text{text-decoration:line-through}
         <option value="VPE">VP Ejecutiva</option>
         <option value="VPF">VP Financiera</option>
         <option value="VLOP">VP Log. &amp; Operaciones</option>
+        <option value="VPA">VP Agroindustrial</option>
         <option value="AUD">Auditoría</option>
       </select>
     </div>
@@ -300,6 +301,7 @@ tr.archived-row .plan-text{text-decoration:line-through}
       <button class="chip" data-f="vp" data-v="VPE">Ejecutiva</button>
       <button class="chip" data-f="vp" data-v="VPF">Financiera</button>
       <button class="chip" data-f="vp" data-v="VLOP">Log. Operaciones</button>
+      <button class="chip" data-f="vp" data-v="VPA">Agroindustrial</button>
       <button class="chip" data-f="vp" data-v="AUD">Auditoría</button>
     </div>
     <div class="fgroup">
@@ -389,13 +391,14 @@ const AUTHOR_MAP={
   VPE:'VP Ejecutiva',
   VPF:'VP Financiera',
   VLOP:'VP Log. & Operaciones',
+  VPA:'VP Agroindustrial',
   AUD:'Auditoría'
 };
 function getAutor(){return AUTHOR_MAP[sessionRole]||sessionRole||'Usuario';}
 
 // FIX #3: SC usa 'ejecutado' que coincide con .st-btn.ejecutado en CSS
 const SC={'Ejecutado':'ejecutado','En curso':'prog','Pendiente':'pend','Atrasado':'atrasado','Archivada':'archived'};
-const VP_NAMES={VPDH:'VP Desarrollo Humano',VPE:'VP Ejecutiva',VPF:'VP Financiera',VLOP:'VP Log. & Operaciones',AUD:'Auditoría'};
+const VP_NAMES={VPDH:'VP Desarrollo Humano',VPE:'VP Ejecutiva',VPF:'VP Financiera',VLOP:'VP Log. & Operaciones',VPA:'VP Agroindustrial',AUD:'Auditoría'};
 const STATUSES_CYCLE=['Pendiente','En curso','Ejecutado']; // Ciclo manual sin Atrasado
 const STATUSES_SELECT=['Pendiente','En curso','Ejecutado','Archivada']; // Para el select del modal
 
@@ -416,7 +419,7 @@ const DATA_BASE=[
   {id:'dh-10',vp:'VPDH',dept:'Centro de Trabajo DH',area:'DH',tipo:'Proceso',plan:'Se suprimió cargo y no será reemplazado. Asistente DH San Alberto (Julieth Ardila)',fecha:D(2026,2,20),fechaTxt:'20/02/2026',fte:1,cop:46108992,status:'Ejecutado'},
   {id:'dh-11',vp:'VPDH',dept:'Centro de Trabajo DH',area:'DH',tipo:'Proceso',plan:'Se suprimió cargo y no será reemplazado. Aux Nomina San Alberto (Yaira Perez)',fecha:D(2026,4,21),fechaTxt:'21/04/2026',fte:1,cop:32146620,status:'Ejecutado'},
   {id:'dh-12',vp:'VPDH',dept:'Centro de Trabajo DH',area:'DH',tipo:'Proceso',plan:'Se suprimió cargo y no será remplazado. Supervisor Metodologico Santander (Eimy Garcia)',fecha:D(2026,6,30),fechaTxt:'30/06/2026',fte:1,cop:44386260,status:'Pendiente'},
-  {id:'dh-13',vp:'VPDH',dept:'Adicionales DH',area:'DH',tipo:'Tecnologia',plan:'Con la automatización de procesos a través de la implementación de Geodaabon para efectos de Nómina, se hará el análisis para la posibilidad de desvincular dos (2) Personas de Nómina con asignación básica mensual de 1 SMMLV, así',fecha:D(2026,10,1),fechaTxt:'01/10/2026',fte:1,cop:34492120,status:'Pendiente'},
+  {id:'dh-13',vp:'VPDH',dept:'Adicionales DH',area:'DH',tipo:'Tecnologia',plan:'Con la automatización de procesos a través de la implementación de Geodaabon para efectos de Nómina, se hará el análisis para la posibilidad de desvincular dos (2) Personas de Nómina con asignación básica mensual de 1 SMMLV, así — ARCHIVADA: reemplazada por ag-1 y ag-2 (VP Agroindustrial) con detalle y costos SAP',fecha:D(2026,10,1),fechaTxt:'01/10/2026',fte:1,cop:34492120,status:'Archivada'},
   {id:'dh-13b',vp:'VPDH',dept:'Adicionales DH',area:'DH',tipo:'Tecnologia',plan:'Auxiliar de Nómina en Santander',fecha:D(2026,3,31),fechaTxt:'31/03/2026',fte:1,cop:34492120,status:'Pendiente'},
   {id:'dh-14',vp:'VPDH',dept:'Adicionales DH',area:'DH',tipo:'Proceso',plan:'Auxiliar de Archivo (San Alberto) reemplazó al Almacenistaa; el cargo de Auxiliar de Archivo no será reemplazado.',fecha:null,fechaTxt:'Sin fecha',fte:1,cop:29918290,status:'Pendiente'},
   {id:'dh-15',vp:'VPDH',dept:'Proyectos DH',area:'DH',tipo:'Tecnologia',plan:'Hoja de Vida automática SAP.',fecha:null,fechaTxt:'Sin fecha',fte:null,cop:0,status:'Pendiente'},
@@ -428,7 +431,7 @@ const DATA_BASE=[
   {id:'e-1',vp:'VPE',dept:'Seguridad Física',area:'ZFA',tipo:'Tecnologia',plan:'Implementación del perímetro digital',fecha:null,fechaTxt:'Sin fecha',fte:12,cop:600000000,status:'Pendiente'},
   {id:'e-2',vp:'VPE',dept:'Seguridad Física',area:'La Samaria',tipo:'Proceso',plan:'Colocar personal reubicado en turnos en portería, y dejando sólo guardas en el turno de la noche.',fecha:D(2026,10,1),fechaTxt:'01/10/2026',fte:4,cop:200000000,status:'Pendiente'},
   {id:'e-3',vp:'VPE',dept:'Seguridad Física',area:'Terlica, Newland, Dávila, Cisne',tipo:'Tecnologia',plan:'Implementacion del perimetro digital y reubicacion de personal en porteria.',fecha:D(2026,11,1),fechaTxt:'01/11/2026',fte:null,cop:0,status:'Pendiente'},
-  {id:'e-4',vp:'VPE',dept:'Seguridad Física',area:'Grupo',tipo:'Proceso',plan:'Evaluar la incorporación de SENAs como personal de portería. De 178 cupos contratados 107, monetizando 71 cupos sin utilizar.',fecha:D(2027,01,30),fechaTxt:'31/01/2027',fte:25,cop:1250000000,status:'Pendiente'},
+  {id:'e-4',vp:'VPE',dept:'Seguridad Física',area:'Grupo',tipo:'Proceso',plan:'Evaluar la incorporación de SENAs como personal de portería. De 178 cupos contratados 107, monetizando 71 cupos sin utilizar.',fecha:null,fechaTxt:'Sin fecha',fte:null,cop:0,status:'Pendiente'},
   {id:'e-5',vp:'VPE',dept:'Jurídico',area:'Compliance',tipo:'Tecnologia',plan:'Automatización del proceso de compliance, liberando carga del Director de Gestión y Ética Empresarial.',fecha:null,fechaTxt:'Sin fecha',fte:1,cop:268400000,status:'Pendiente'},
   {id:'e-6',vp:'VPE',dept:'Jurídico',area:'Contratos/IT',tipo:'Tecnologia',plan:'Revisión asistida por IA local de contratos vs. cláusulas estándar del Grupo (semáforo de cumplimiento).',fecha:D(2026,6,22),fechaTxt:'22/06/2026',fte:null,cop:0,status:'Pendiente'},
   {id:'e-7',vp:'VPE',dept:'Sostenibilidad',area:'Sostenibilidad',tipo:'Proceso',plan:'No se le renueva el contrato a Asistente de Gestión Ambiental, se ajusta a un modelo estandarizado de un coordinador con aprendices.',fecha:D(2026,5,31),fechaTxt:'31/05/2026',fte:1,cop:43200000,status:'Ejecutado'},
@@ -497,7 +500,12 @@ const DATA_BASE=[
   {id:'a-2',vp:'AUD',dept:'Auditoría',area:'Auditoría',tipo:'Proceso',plan:'Descarga de Auditoría de funciones operativas: aprobaciones cajas menores, revisión facturas fruta, legalización anticipos, creación materiales.',fecha:D(2026,2,1),fechaTxt:'01/02/2026',fte:null,cop:0,status:'Ejecutado'},
   {id:'a-3',vp:'AUD',dept:'Auditoría',area:'Auditoría',tipo:'Proceso',plan:'Oportunidad de optimizar labores con software: gestor de auditorias + analisis de datos y AI',fecha:D(2026,12,1),fechaTxt:'01/12/2026',fte:null,cop:0,status:'Pendiente'},
   {id:'a-4',vp:'AUD',dept:'Auditoría',area:'Auditoría',tipo:'Proceso',plan:'Contratación de Auditor Senior detenida y vacante eliminada.',fecha:D(2026,1,1),fechaTxt:'01/01/2026',fte:1,cop:55514800,status:'Ejecutado'},
-  {id:'a-5',vp:'AUD',dept:'Auditoría',area:'Auditoría',tipo:'Proceso',plan:'De 2 Auditores Junior en proceso, se autorizó solo 1. Vacante restante eliminada. Equipo queda en 8 + 1 director.',fecha:D(2026,1,1),fechaTxt:'01/01/2026',fte:1,cop:39203305,status:'Ejecutado'}
+  {id:'a-5',vp:'AUD',dept:'Auditoría',area:'Auditoría',tipo:'Proceso',plan:'De 2 Auditores Junior en proceso, se autorizó solo 1. Vacante restante eliminada. Equipo queda en 8 + 1 director.',fecha:D(2026,1,1),fechaTxt:'01/01/2026',fte:1,cop:39203305,status:'Ejecutado'},
+  {id:'ag-1',vp:'VPA',dept:'Nómina San Alberto',area:'Extractora y cultivo',tipo:'Tecnologia',plan:'Nace del LDA de extractoras: la única actividad de la auxiliar de nómina de apoyo (validar reportes contra ausencias) ya la ejecuta Geodaabon en automático. Cargo absorbido; salida al vencimiento del término fijo — validar fecha de contrato con DH. (Daniela Cano). Avalado en reunión del 21-dic-2026',fecha:null,fechaTxt:'Sin fecha',fte:1,cop:32900000,status:'Pendiente'},
+  {id:'ag-2',vp:'VPA',dept:'Nómina San Alberto',area:'Extractora y cultivo',tipo:'Tecnologia',plan:'Mismo origen: con los 9 desarrollos de nómina de Geodaabon (8 en vivo) y el reporte de turnos pasando al jefe de turno, la nómina de San Alberto queda en 1 sola persona. Sale la segunda entre Laura Pico y Yurley Aguirre cuando el desarrollo de máximos y mínimos salga de pruebas. Meta del modelo: 1 nómina + 1 DH por centro grande. Costo por calcular con nómina SAP',fecha:null,fechaTxt:'Sin fecha',fte:1,cop:0,status:'Pendiente'},
+  {id:'ag-3',vp:'VPA',dept:'Facturación y Despacho',area:'San Alberto',tipo:'Tecnologia',plan:'El LDA mostró que la facturación de venta de extractoras y las OC eran el grueso del cargo; TI las automatizó en Geodaabon (en vivo). Queda solo un consolidado de inventarios por automatizar. (Luzveis Niño). Avalado en reunión del 21-dic-2026; coordinar salida con Sadoc',fecha:null,fechaTxt:'Sin fecha',fte:1,cop:71500000,status:'Pendiente'},
+  {id:'ag-4',vp:'VPA',dept:'Compra de fruta',area:'Palmatra / Oleoyuma',tipo:'Tecnologia',plan:'La parametrización mensual de precios y la pre-orden en Geodaabon eliminaron el montaje manual de OC; la pre-liquidación automática de enero elimina la liquidación semanal. Lo restante lo absorbe el equipo central. (Lizeth Ortiz). Contrato vencía el 25-dic-2026: validar prórroga con DH. Avalado en reunión del 21-dic-2026; coordinar salida con Sadoc',fecha:D(2026,12,25),fechaTxt:'25/12/2026',fte:1,cop:42300000,status:'Pendiente'},
+  {id:'ag-5',vp:'VPA',dept:'Contable San Alberto',area:'San Alberto',tipo:'Tecnologia',plan:'Las listas de actividades del propio equipo muestran el cruce tiquete-factura-entrada como el grueso de la carga; desde enero Geodaabon lo hace automático y las ~740 facturas ByS/mes se cubren con la automatización de contabilización (f-10 VPF). Salen las dos auxiliares (Sandra Valenzuela y Yessenia Betancourt); queda Dennis Quiroga como cabeza de centro SA y Tamara Vásquez como cabeza de Palmatra/Oleoyuma. Gatillos: validación automática de enero, f-10 y definir el gobierno contable de SA. Si una se recupera para auditoría de báscula y calidad, una salida pasa a reasignación',fecha:null,fechaTxt:'Sin fecha',fte:2,cop:66100000,status:'Pendiente'}
 ];
 
 // ─── DATA MAP (O(1) lookup) — BUG #9 ─────────────────────
@@ -745,7 +753,7 @@ function renderPanel(){
   let cards='';
   if(sessionRole==='admin'){
     // Admin: tarjetas por VP
-    ['VPDH','VPE','VPF','VLOP','AUD'].forEach(vp=>{
+    ['VPDH','VPE','VPF','VLOP','VPA','AUD'].forEach(vp=>{
       const items=DATA.filter(i=>i.vp===vp&&store[i.id].status!=='Archivada'&&(filter.tipo==='all'||i.tipo===filter.tipo));
       if(!items.length)return;
       const d=items.filter(i=>store[i.id].status==='Ejecutado').length;
@@ -959,7 +967,7 @@ async function guardarNueva(vp){
 // ─── CRONOGRAMA ───────────────────────────────────────────
 function renderCronograma(){
   const items=filtered().filter(i=>store[i.id].status!=='Archivada');
-  const vps=sessionRole==='admin'?['VPDH','VPE','VPF','VLOP','AUD']:[sessionRole];
+  const vps=sessionRole==='admin'?['VPDH','VPE','VPF','VLOP','VPA','AUD']:[sessionRole];
   const sw=`<div class="crono-switch">
     <button class="c-btn ${cronoSub==='timeline'?'active':''}" onclick="setCronoSub('timeline')">🗓 Línea de tiempo</button>
     <button class="c-btn ${cronoSub==='lista'?'active':''}" onclick="setCronoSub('lista')">☰ Lista</button>
